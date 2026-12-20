@@ -42,6 +42,18 @@ class CreditReview(unittest.TestCase):
         self.assertEqual(holdout.defaults.sum(), 53)
         self.assertAlmostEqual(holdout.expected_loss_usd.sum(), stress(self.test, 1, 0).sum())
 
+    def test_published_totals_agree_to_the_cent(self):
+        saved = pd.read_csv(ROOT / "results" / "holdout.csv")
+        self.assertEqual(round(saved.expected_loss_usd.sum(), 2),
+                         round(stress(self.test, 1, 0).sum(), 2))
+        published = pd.read_csv(ROOT / "results" / "stress.csv")
+        for key in ["expected_loss_usd", "headroom_usd"]:
+            actual = scenarios(self.test).groupby("scenario")[key].sum().round(2)
+            pd.testing.assert_series_equal(
+                published.groupby("scenario")[key].sum().round(2), actual,
+                check_exact=True,
+            )
+
     def test_shock_math_and_severity_cap(self):
         toy = pd.DataFrame({"principal_usd": [100], "pd_12m": [0.2], "lgd": [0.9]})
         self.assertAlmostEqual(stress(toy, 2, 0.2).iloc[0], 100 / 3)

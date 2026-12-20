@@ -105,7 +105,13 @@ def main():
     OUT.mkdir(exist_ok=True)
     for name, frame in [("vintages", vintages), ("holdout", holdout),
                         ("validation", metrics), ("stress", summary)]:
-        frame.to_csv(OUT / f"{name}.csv", index=False, float_format="%.8f")
+        # Keep full precision for the model. Avoid exporting differences at
+        # the eighth decimal of a dollar across numerical libraries.
+        export = frame.copy()
+        for column in frame.select_dtypes(include="float").columns:
+            digits = 4 if column.endswith("_usd") else 8
+            export[column] = frame[column].map(lambda x: f"{x:.{digits}f}")
+        export.to_csv(OUT / f"{name}.csv", index=False)
     print(d.groupby("cohort").size())
     print(metrics.to_string(index=False))
     print(summary.groupby("scenario")[["principal_usd", "expected_loss_usd", "headroom_usd"]].sum())
