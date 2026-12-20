@@ -1,6 +1,6 @@
 # Credit portfolio stress test | Can a 3% loss budget hold?
 
-[Open live dashboard](https://galilio1208.github.io/Galilio1208/dashboards/credit-risk.html) · [All six studies](../README.md)
+[![Verify analysis](https://github.com/Galilio1208/credit-risk-stress-testing/actions/workflows/analysis.yml/badge.svg?branch=main)](https://github.com/Galilio1208/credit-risk-stress-testing/actions/workflows/analysis.yml) · [Live dashboard](https://galilio1208.github.io/Galilio1208/dashboards/credit-risk.html) · [Portfolio](https://galilio1208.github.io/Galilio1208/) · [All six studies](https://github.com/Galilio1208/Galilio1208/tree/main/projects)
 
 **Synthetic banking case** · Python · scikit-learn · SQLite · [Power BI measures](powerbi/) · [Offline dashboard](dashboard.html)
 
