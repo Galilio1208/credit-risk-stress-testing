@@ -1,0 +1,33 @@
+// Create each measure separately. A single selected scenario prevents repeated principal.
+Stress principal USD =
+IF ( HASONEVALUE ( stress[scenario] ), SUM ( stress[principal_usd] ) )
+
+Expected loss USD =
+IF ( HASONEVALUE ( stress[scenario] ), SUM ( stress[expected_loss_usd] ) )
+
+Loss rate =
+DIVIDE ( [Expected loss USD], [Stress principal USD] )
+
+Budget USD =
+IF ( HASONEVALUE ( stress[scenario] ), 0.03 * [Stress principal USD] )
+
+Budget headroom USD =
+IF ( HASONEVALUE ( stress[scenario] ), [Budget USD] - [Expected loss USD] )
+
+Product loss share =
+DIVIDE (
+    [Expected loss USD],
+    CALCULATE ( [Expected loss USD], REMOVEFILTERS ( stress[product] ) )
+)
+
+Vintage default rate =
+DIVIDE ( SUM ( vintages[defaults] ), SUM ( vintages[loans] ) )
+
+Holdout PD =
+DIVIDE ( SUM ( holdout[expected_defaults] ), SUM ( holdout[loans] ) )
+
+Holdout observed rate =
+DIVIDE ( SUM ( holdout[defaults] ), SUM ( holdout[loans] ) )
+
+Holdout calibration gap pp =
+100 * ( [Holdout observed rate] - [Holdout PD] )
