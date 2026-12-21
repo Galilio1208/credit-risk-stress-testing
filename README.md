@@ -1,5 +1,7 @@
 # Credit portfolio stress test | Can a 3% loss budget hold?
 
+[Interactive case study](https://galilio1208.github.io/Galilio1208/cases/credit-risk.html) · [2-minute walkthrough](https://galilio1208.github.io/Galilio1208/cases/credit-risk.html#film) · [Implementation and acceptance tests](IMPLEMENTATION.md) · [Streamlit app](streamlit_app.py)
+
 [![Verify analysis](https://github.com/Galilio1208/credit-risk-stress-testing/actions/workflows/analysis.yml/badge.svg?branch=main)](https://github.com/Galilio1208/credit-risk-stress-testing/actions/workflows/analysis.yml) · [Live dashboard](https://galilio1208.github.io/Galilio1208/dashboards/credit-risk.html) · [Portfolio](https://galilio1208.github.io/Galilio1208/) · [All six studies](https://github.com/Galilio1208/Galilio1208/tree/main/projects)
 
 **Synthetic banking case** · Python · scikit-learn · SQLite · [Power BI measures](powerbi/) · [Offline dashboard](dashboard.html)
@@ -21,6 +23,20 @@ A hypothetical lender originated **$21.28 million** across 816 loans in 2024. Th
 **Recoveries.** Unsecured loans account for 16.2% of principal and 42.3% of downturn losses. Ask the recovery team to validate the 72% base loss given default (LGD) before using the shock. Vehicle and equipment loans assume 38% and 44% LGD.
 
 **Model review.** Equipment loans account for the largest gap between modeled base loss ($179,604) and the simulated default loss proxy ($260,050). Check this segment on the next mature vintage before relying on the average prediction. The proxy applies assumed LGD to loans flagged as defaulted. Real recovery cash flows are unavailable.
+
+## How sensitive is the shortfall?
+
+| Scenario | Middle 95% of expected loss estimates | Loss using separate workout assumptions |
+|---|---:|---:|
+| Base | $489,337–$604,171 | $605,359 |
+| Downturn | $838,143–$1,018,814 | $1,014,597 |
+| Severe | $1,243,209–$1,506,666 | $1,486,679 |
+
+**The budget fails in all 500 downturn refits.** Sampling [training quarters](results/model_bands.csv) with replacement changes the fitted probabilities while keeping the 2024 loans, LGDs and scenarios fixed. This range describes sensitivity to model fitting. It excludes future default variability, recovery uncertainty and new economic shocks.
+
+**Check the dollars as well as the count.** The model expected $1.069m of principal to default against $1.182m flagged. Equipment alone accounts for a $182,833 underestimate, partly offset by a $73,926 overestimate in vehicle loans. [Inspect calibration by product](results/calibration.csv).
+
+The final column replaces the policy LGDs using [360 separately simulated workouts](data/workouts.csv). Discounting collections after costs produces [exposure-weighted LGDs](results/recovery.csv) of 51.94% for equipment, 77.18% for unsecured loans and 40.17% for vehicles. The [revised stress test](results/alternatives.csv) raises the downturn gap to $376,048. This exercise demonstrates calibration mechanics. Independent observed recoveries are still required to validate the assumptions.
 
 ## How the analysis works
 
@@ -49,5 +65,7 @@ python review.py
 python dashboard.py
 python -m unittest -v
 ```
+
+For the optional local app, install `python -m pip install -r requirements-app.txt` and run `python -m streamlit run streamlit_app.py`. Select an origination quarter, adjust default odds and severity independently, compare the two LGD sources or export the product breakdown. The offline HTML dashboard provides the three standard scenarios without Streamlit.
 
 The [tests](test_review.py) check data generation, maturity dates, duplicate keys, leakage, SQL totals, shock arithmetic and the budget calculation. The dashboard preview is a static screenshot. The [Power BI guide](powerbi/README.md) includes model setup and acceptance checks.

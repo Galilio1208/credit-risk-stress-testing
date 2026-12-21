@@ -61,6 +61,13 @@ td,th{padding:11px 5px;border-bottom:1px solid #e3e7ed}
 th:first-child,td:first-child{text-align:left}
 thead th{font-size:13px;color:#51637c;font-weight:500}
 .summary{margin-top:15px;font-size:14px}
+.detail{margin:16px 0}.detail p{margin-top:8px}
+select{font:inherit;color:#132641;background:white;border-radius:6px;padding:7px;border:1px solid #a9b8d2}
+.replay{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:18px;margin-top:16px}
+.split div{border-top:2px solid #dce1e7;padding-top:12px}
+.split strong{font-size:21px;display:block;margin-top:5px}
+.split p{color:#52617a;font-size:14px}
 #assumptions{margin:10px 0 0;font-size:14px;color:#465e7d}
 footer{padding:4px 0}
 @media(max-width:870px){.grid{grid-template-columns:1fr}.kpis,.grid{gap:10px}.panel,.kpis .panel{padding:16px}.top{padding:24px}.controls{padding:14px}.top strong{font-size:26px}}
@@ -90,6 +97,20 @@ footer{padding:4px 0}
  <p class="summary">A negative amount is the extra budget needed to absorb modeled losses. Default odds and loss severity change together. Principal stays fixed.</p>
  <p class="summary" id="validation"></p></section>
 </div>
+<section class="panel detail">
+ <h2>Does the result survive a different model fit?</h2>
+ <p class="sub">The same 816 loans are scored after 500 refits on resampled training quarters. The middle 95% captures estimation sensitivity with fixed loss severity. Actual losses could fall outside this range.</p>
+ <div class="split" aria-live="polite">
+ <div>Refit range<strong id="band"></strong><p id="decision"></p></div>
+ <div>Alternative expected loss<strong id="alt"></strong><p id="altgap"></p></div>
+ <div>Recovery assumptions<p>The alternative replaces starting LGDs with discounted net collections from 360 separately simulated closed workouts. Both calculations apply the same scenario shocks.</p></div>
+ </div>
+</section>
+<section class="panel detail">
+ <div class="replay"><h2>Exposure check</h2><label for="segment">Product</label><select id="segment"></select></div>
+ <p class="sub">This check compares predicted and flagged principal before stress, so scenario changes leave these rates fixed.</p>
+ <div class="split" id="detail" aria-live="polite"></div>
+</section>
 <footer>Illustrative planning exercise · Synthetic outcomes · All amounts in USD · No real borrowers or lending recommendations</footer>
 </main>
 <script>
@@ -103,6 +124,8 @@ const group=name=>data.stress.filter(r=>r.scenario===name);
 const buttons=[...document.querySelectorAll("button")];
 const total=sum(group("Base"),"principal_usd");
 const valid=data.validation.find(r=>r.model==="Logistic regression");
+data.calibration.forEach(r=>el("segment").add(new Option(r.product,r.product)));
+el("segment").value="Equipment";
 el("exposure").textContent=usd(total);
 el("sample").textContent=valid.loans+" loans · "+valid.defaults+" simulated defaults";
 el("validation").innerHTML="<b>Out-of-time check</b><br>Base model predicted "+Number(valid.expected_defaults).toFixed(1)+
@@ -113,6 +136,19 @@ function render(){
  const rate=Number(el("budget").value)/100, budget=total*rate;
  const rows=group(selected).sort((a,b)=>b.expected_loss_usd-a.expected_loss_usd);
  const loss=sum(rows,"expected_loss_usd"), head=budget-loss;
+ const band=data.model_bands.find(r=>r.scenario===selected);
+ const alt=sum(data.alternatives.filter(r=>r.scenario===selected),"expected_loss_usd");
+ el("band").textContent=usd(+band.p025_usd)+" – "+usd(+band.p975_usd);
+ el("decision").textContent=budget<+band.p025_usd?"The budget falls below this range.":budget>+band.p975_usd?"The budget exceeds this range.":"The budget falls inside this range.";
+ el("alt").textContent=usd(alt);
+ el("altgap").textContent=usd(Math.abs(alt-budget))+(alt>budget?" above":" below")+" the selected budget with workout LGDs.";
+ const cal=data.calibration.find(r=>r.product===el("segment").value);
+ const rec=data.recovery.find(r=>r.product===cal.product);
+ const metric=(k,v,h)=>'<div>'+k+'<strong>'+v+'</strong><p>'+h+'</p></div>';
+ el("detail").innerHTML=metric("Predicted share of principal",pct(+cal.weighted_pd),usd(+cal.predicted_default_usd)+" expected to default")+
+ metric("Flagged share of principal",pct(+cal.flagged_share),cal.defaults+" simulated defaults among "+cal.loans+" loans")+
+ metric("Flagged less predicted",usd(+cal.gap_usd),"Principal at origination, before recoveries")+
+ (rec?metric("Workout LGD",pct(+rec.benchmark_lgd),"95% bootstrap range "+pct(+rec.p025_lgd)+" – "+pct(+rec.p975_lgd)):"");
  el("rate").textContent=pct(rate);
  el("budget").setAttribute("aria-valuetext",pct(rate));
  el("assumptions").textContent=selected+"   ·   "+Number(rows[0].odds_multiplier).toFixed(1)+
@@ -140,13 +176,15 @@ function render(){
 buttons.forEach(b=>b.addEventListener("click",()=>{
  buttons.forEach(other=>other.setAttribute("aria-pressed",String(b===other)));render();
 }));
-el("budget").addEventListener("input",render);render();
+el("budget").addEventListener("input",render);
+el("segment").addEventListener("change",render);render();
 </script>
 </html>
 '''
 
 
 if __name__ == "__main__":
-    payload = {name: read(name) for name in ["holdout", "stress", "validation"]}
+    payload = {name: read(name) for name in ["holdout", "stress", "validation",
+               "calibration", "model_bands", "recovery", "alternatives"]}
     encoded = json.dumps(payload, separators=(",", ":")).replace("<", r"\u003c")
     (ROOT / "dashboard.html").write_text(HTML.replace("__DATA__", encoded), encoding="utf-8")

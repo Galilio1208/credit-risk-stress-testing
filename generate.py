@@ -40,6 +40,8 @@ def generate(seed=4242):
 
 
 if __name__ == "__main__":
+    from recovery import generate_workouts
     destination = ROOT / "data" / "loans.csv"
     destination.parent.mkdir(exist_ok=True)
     generate().to_csv(destination, index=False)
+    generate_workouts().to_csv(destination.with_name("workouts.csv"), index=False)
